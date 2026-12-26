@@ -28,6 +28,23 @@ def test_first_flag_lead_time_picks_earliest_flag_per_engine():
     assert int(out.loc[2, "lead_time_cycles"]) == 0
 
 
+def test_first_flag_lead_time_ignores_flags_in_warmup():
+    scores = pd.DataFrame({
+        "unit":  [1, 1, 1, 1, 2, 2],
+        "cycle": [1, 2, 31, 32, 1, 31],
+        "rul":   [100, 99, 70, 69, 40, 10],
+        "score": [0.9, 0.9, 0.2, 0.8, 0.9, 0.1],
+    })
+    # Without a warm-up the flag at cycle 1 counts (rul=100).
+    raw = first_flag_lead_time(scores, threshold=0.5)
+    assert int(raw.loc[1, "lead_time_cycles"]) == 100
+    # With warmup=30 the first counted flag of engine 1 is at cycle 32
+    # (rul=69), and engine 2, which only flagged during warm-up, is dropped.
+    out = first_flag_lead_time(scores, threshold=0.5, warmup=30)
+    assert int(out.loc[1, "lead_time_cycles"]) == 69
+    assert 2 not in out.index
+
+
 def test_first_flag_lead_time_omits_engines_that_never_flag():
     scores = pd.DataFrame({
         "unit":  [1, 1, 2, 2],

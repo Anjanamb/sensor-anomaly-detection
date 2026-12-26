@@ -1,23 +1,34 @@
 # Sensor anomaly detection on C-MAPSS FD004
 
 Onset-of-degradation detection on NASA's C-MAPSS turbofan simulator
-(FD004 subset). Two unsupervised detectors trained on the healthy portion
-of each engine's life only, then scored across the full run-to-failure
-trajectory.
+(FD004 subset). Isolation Forest is trained on the healthy part of each
+engine's life and scored across the full run-to-failure trajectory; DBSCAN
+clusters all cycles after a 30-cycle feature warm-up and treats noise as
+anomalous.
 
 ## Headline results
 
-On the 249 training engines (trained on healthy-only cycles, scored on all):
+On the 249 training engines, counting only cycles after the 30-cycle
+feature warm-up:
 
 | Detector         | Engines flagged | Median lead time | Precision | Recall |
 | ---------------- | --------------: | ---------------: | --------: | -----: |
-| Isolation Forest |       249 / 249 |   **210 cycles** |      0.43 |   1.00 |
+| Isolation Forest |       249 / 249 |    **75 cycles** |      0.45 |   1.00 |
 | DBSCAN           |        90 / 249 |      13.5 cycles |      0.75 |   0.06 |
 
 Isolation Forest flags every failing engine well before failure at the
 cost of many cycles outside the RUL <= 30 window. DBSCAN is stricter and
 fires only when its density criterion is clearly violated; when it does
 fire, Isolation Forest agreed with it on 614 out of 617 cycles (99.5%).
+
+**Correction (December 2026).** An earlier version reported a median
+Isolation Forest lead time of 210 cycles. Most of those first flags came
+from each engine's first 30 cycles, when the rolling features have no
+history yet (the median engine was first flagged at cycle 2), so they were
+a start-up effect, not early warnings. Ignoring flags in that warm-up
+window, the same rule DBSCAN already used, every engine is still caught,
+with a median warning of 75 cycles. Notebook 03, section 7 prints both
+numbers.
 
 ### RUL regression on the FD004 test set (for external comparison)
 
@@ -43,9 +54,9 @@ comparison with published methods.
   per-engine healthy baseline, and rolling slope on the sensors that
   actually shift between early and late life. Each family is justified in
   notebook 02 with a hypothesis, the math, and a validation plot.
-- **Two detectors.** Isolation Forest (scoring) and DBSCAN (density
-  clustering; noise = anomaly). Both trained unsupervised on the healthy
-  portion of engine lives.
+- **Two detectors.** Isolation Forest (scoring, trained on healthy cycles
+  with RUL >= 100) and DBSCAN (density clustering on all cycles after the
+  feature warm-up; noise = anomaly). Both are unsupervised.
 - **Lead time as the headline metric**, not F1. Notebook 05 explains why.
 
 ## Quick start
