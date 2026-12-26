@@ -23,15 +23,22 @@ def label_by_rul(df: pd.DataFrame, threshold_cycles: int = 30) -> pd.Series:
 
 
 def first_flag_lead_time(
-    scores_df: pd.DataFrame, threshold: float,
+    scores_df: pd.DataFrame, threshold: float, warmup: int = 0,
 ) -> pd.DataFrame:
     """Per-engine lead time between the first above-threshold flag and
     the engine's failure.
 
+    Flags at cycles <= ``warmup`` are ignored. The rolling features need
+    about 30 cycles of history (see notebook 04); before that their values
+    look unusual for reasons that have nothing to do with wear, so a flag
+    there is not an early warning.
+
     Returns a DataFrame indexed by unit with column 'lead_time_cycles'.
     Engines that never flag are omitted.
     """
-    flagged = scores_df[scores_df["score"] > threshold]
+    flagged = scores_df[
+        (scores_df["score"] > threshold) & (scores_df["cycle"] > warmup)
+    ]
     if flagged.empty:
         empty = pd.DataFrame(columns=["unit", "lead_time_cycles"])
         return empty.set_index("unit")
